@@ -15,6 +15,10 @@ const SABIT_KANAL = (process.env.KANAL || '').replace(/^@/, '').trim().toLowerCa
 const API_KEY = process.env.EULER_API_KEY || '';
 const GECERLI = /^[a-z0-9._]{2,24}$/;
 
+// Beklenmeyen bir hata sunucuyu kapatmasın: kaydet ve çalışmaya devam et.
+process.on('uncaughtException', e => console.log('Beklenmeyen hata:', e && (e.stack || e.message || e)));
+process.on('unhandledRejection', e => console.log('Yakalanmamış hata:', e && (e.stack || e.message || e)));
+
 const app = express();
 app.get('/', (_req, res) => res.sendFile(join(dir, 'index.html')));
 app.get('/manifest.json', (_req, res) => res.sendFile(join(dir, 'manifest.json')));
@@ -42,8 +46,12 @@ function baglan(kanal, oda) {
   try { oda.baglanti && oda.baglanti.disconnect(); } catch {}
   const secenek = { enableExtendedGiftInfo: true };
   if (API_KEY) secenek.signApiKey = API_KEY;
-  const b = new TikTokLiveConnection(kanal, secenek);
+  let b;
+  try { b = new TikTokLiveConnection(kanal, secenek); }
+  catch (e) { durum(oda, false, 'Bağlanamadı: ' + String(e && e.message || e).slice(0, 90)); console.log(`[${kanal}] bağlantı kurulamadı:`, e); yenidenDene(kanal, oda); return; }
   oda.baglanti = b;
+  // Kütüphanenin "error" olaylarını dinlemezsek Node sunucuyu kapatır.
+  b.on('error', e => console.log(`[${kanal}] TikTok hatası:`, e && (e.message || e.info || e)));
 
   b.on(WebcastEvent.CHAT, d => gonder(oda, { t: 'comment', user: kisi(d), text: String(d.comment || '').slice(0, 120) }));
   b.on(WebcastEvent.LIKE, d => gonder(oda, { t: 'like', user: kisi(d), n: Number(d.likeCount) || 1 }));
@@ -96,9 +104,11 @@ function deneme(oda) {
 }
 
 wss.on('connection', (ws, req) => {
+  ws.on('error', e => console.log('Oyun bağlantı hatası:', e && e.message));
   const url = new URL(req.url, 'http://yerel');
   let kanal = (url.searchParams.get('kanal') || '').replace(/^@/, '').trim().toLowerCase();
   if (SABIT_KANAL && kanal !== 'deneme') kanal = SABIT_KANAL;
+  console.log(`[${kanal || '?'}] oyun ekranı bağlandı`);
   if (!GECERLI.test(kanal)) { ws.send(JSON.stringify({ t: 'status', live: false, msg: 'Geçersiz kullanıcı adı' })); ws.close(); return; }
 
   let oda = odalar.get(kanal);
