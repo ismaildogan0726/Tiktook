@@ -44,7 +44,9 @@ function kisi(d) {
 function baglan(kanal, oda) {
   clearTimeout(oda.zamanlayici);
   try { oda.baglanti && oda.baglanti.disconnect(); } catch {}
-  const secenek = { enableExtendedGiftInfo: true };
+  // TikTok, sunucu şirketlerinden gelen "yayın açık mı" sorgusuna bazen yanlışlıkla "kapalı" diyor.
+  // Bu yüzden ön kontrolü atlayıp doğrudan yayın odasına bağlanıyoruz.
+  const secenek = { fetchRoomInfoOnConnect: false, enableExtendedGiftInfo: false };
   if (API_KEY) secenek.signApiKey = API_KEY;
   let b;
   try { b = new TikTokLiveConnection(kanal, secenek); }
@@ -53,6 +55,11 @@ function baglan(kanal, oda) {
   // Kütüphanenin "error" olaylarını dinlemezsek Node sunucuyu kapatır.
   b.on('error', e => console.log(`[${kanal}] TikTok hatası:`, e && (e.message || e.info || e)));
 
+  let ilk = true;
+  const geldi = tur => { if (ilk) { ilk = false; console.log(`[${kanal}] ilk olay geldi (${tur}), bağlantı çalışıyor`); } };
+  b.on(WebcastEvent.CHAT, d => geldi('yorum'));
+  b.on(WebcastEvent.LIKE, d => geldi('beğeni'));
+  b.on(WebcastEvent.GIFT, d => geldi('hediye'));
   b.on(WebcastEvent.CHAT, d => gonder(oda, { t: 'comment', user: kisi(d), text: String(d.comment || '').slice(0, 120) }));
   b.on(WebcastEvent.LIKE, d => gonder(oda, { t: 'like', user: kisi(d), n: Number(d.likeCount) || 1 }));
   b.on(WebcastEvent.GIFT, d => {
@@ -73,7 +80,7 @@ function baglan(kanal, oda) {
 
   durum(oda, false, 'TikTok yayınına bağlanılıyor');
   b.connect()
-    .then(st => { if (oda.baglanti === b) durum(oda, true, 'Yayına bağlandı'); console.log(`[${kanal}] bağlandı, oda ${st.roomId}`); })
+    .then(st => { if (oda.baglanti === b) durum(oda, true, 'Yayına bağlandı'); console.log(`[${kanal}] bağlandı, oda ${st && st.roomId}`); })
     .catch(err => {
       if (oda.baglanti !== b) return;
       const metin = String((err && (err.name + ' ' + err.message)) || err);
