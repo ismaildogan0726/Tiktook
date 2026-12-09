@@ -55,8 +55,8 @@ body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px
 .cd b i{font-style:normal;color:var(--gold)}
 .scene{position:relative;flex:1;min-height:0;margin:0 8px;border-radius:10px;overflow:hidden}
 .scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.ann{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-start;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s;z-index:5;
-  background:linear-gradient(to bottom,color-mix(in srgb,var(--stage) 85%,transparent) 0%,color-mix(in srgb,var(--stage) 50%,transparent) 26%,transparent 42%);padding:14px 10px}
+.ann{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s;z-index:5;
+  background:radial-gradient(ellipse 80% 30% at 50% 50%,color-mix(in srgb,var(--stage) 80%,transparent),transparent);padding:14px 10px}
 .ann.on{opacity:1}
 .ann b{display:block;font:800 32px/.95 var(--display);text-transform:uppercase;color:var(--gold);text-wrap:balance}
 .ann span{display:block;font-size:13px;margin-top:6px}
@@ -93,7 +93,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px
 .cta{font:800 17px/1 var(--display);text-transform:uppercase;letter-spacing:.05em;text-align:center;padding:10px 10px 11px;flex:none}
 .cta span{color:var(--gold)}
 /* hediye bandı */
-.feed{position:absolute;left:8px;top:33%;display:flex;flex-direction:column;gap:6px;z-index:4;pointer-events:none;max-width:80%}
+.feed{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:4;pointer-events:none;max-width:80%}
 .fi{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:999px;min-width:0;
   background:linear-gradient(90deg,rgba(8,13,28,.94),rgba(8,13,28,.6));border:1px solid color-mix(in srgb,var(--fc) 75%,transparent);
   box-shadow:0 0 18px color-mix(in srgb,var(--fc) 40%,transparent);animation:fin .4s cubic-bezier(.2,.9,.3,1.25) both}
@@ -106,7 +106,10 @@ body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px
 .ft small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fic{display:inline-grid;flex:none;width:28px;height:28px}
 .fic svg{width:100%;height:100%;display:block}
-.fi .fic{width:30px;height:30px;filter:drop-shadow(0 0 6px var(--fc))}
+.fi .fic{width:34px;height:34px;filter:drop-shadow(0 0 6px var(--fc))}
+.fi .fic img{width:100%;height:100%;object-fit:contain;display:block}
+.coin{display:inline-flex;align-items:center;gap:3px;color:var(--gold);font-weight:600}
+.coin svg{width:12px;height:12px;flex:none}
 .fx{font:800 italic 22px/1 var(--display);color:var(--gold);text-shadow:0 0 10px rgba(255,207,77,.6)}
 .fx.bump{animation:bump .3s}
 @keyframes bump{50%{transform:scale(1.45)}}
@@ -279,6 +282,10 @@ const ICON={
   yildiz:'<svg viewBox="0 0 32 32"><path fill="#ffcf4d" d="M16 2.5l4 8.6 9.3 1.1-6.9 6.3 1.9 9.2L16 23l-8.3 4.7 1.9-9.2-6.9-6.3 9.3-1.1z"/><path fill="#fff3b0" d="M16 7l2 5.2-2 .3z"/></svg>',
   sov:'<svg viewBox="0 0 32 32"><circle cx="16" cy="17" r="12" fill="#0f1c3d" stroke="#59d6ff" stroke-width="2.5"/><path d="M16 10v7.5l5 3" stroke="#ffcf4d" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M11 3.5h10" stroke="#59d6ff" stroke-width="2.5" stroke-linecap="round"/></svg>'
 };
+const COIN='<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#ffcf4d" stroke="#c98d14" stroke-width="1.5"/><path d="M8 4.2v7.6M5.8 6.2h3.6a1.6 1.6 0 010 3.2H6.6" stroke="#8a5a00" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>';
+/* TikTok jeton değerini göndermezse bilinen hediyelerin fiyatı kullanılır (ttcalculator, Temmuz 2026) */
+const KNOWN={'rose':1,'tiktok':1,'gg':1,'ice cream cone':1,'heart me':1,'finger heart':5,'panda':5,'doughnut':30,'donut':30,'hand hearts':100,'confetti':100,
+  'sunglasses':199,'corgi':299,'perfume':300,'coral':499,'money gun':500,'galaxy':1000,'drama queen':5000,'rocket':20000,'lion':29999,'universe':34999};
 const CFG_KEY='yilbasi-hediye-ayar';
 const defCfg=()=>({min:Object.fromEntries(EFK.map(k=>[k,EF[k].min])),names:[]});
 function loadCfg(){
@@ -334,28 +341,31 @@ function likes(u,n,manual){
 }
 function share(u,manual){add(u,10,'paylaşım',manual);}
 function follow(u,manual){ if(!u.followed){u.followed=true;add(u,20,'takip',manual);} else if(manual) note(`${esc(u.name)} · takip puanı zaten alındı`); }
-function gift(u,coins,manual,name,count){
+function gift(u,coins,manual,name,count,img){
   count=Math.max(1,Math.min(99,count||1));
+  if(!coins&&name) coins=KNOWN[String(name).trim().toLowerCase()]||0;
   const ef=effectFor(name,coins);
   if(!coins) coins=Math.max(1,+cfg.min[ef]||1);
   hang(u,manual); u.big=true;
   add(u,coins*10*count,`${name?esc(name)+' · ':''}${coins} jeton${count>1?' ×'+count:''} → ${EF[ef].ad}`,manual);
   if(quiet) return;
-  if(manual||LIVE||coins>=30) feed(u,ef,count,name);
+  if(manual||LIVE||coins>=30) feed(u,ef,count,name,coins,img);
   if(ef==='sov'){ countdown(u.name,10); }
   else if(ef==='yildiz'){ star=u.name; announce('Yıldız: '+u.name,'Ağacın tepesi artık onun'); burstAt(W/2,tree().top-6*SC,46,'#ffcf4d'); }
   else if(ef==='kizak'){ sleighs.push({name:u.name,t:0}); announce('Noel Baba geçiyor!',u.name+' için'); }
   else if(ef==='fisek'){ const k=Math.min(2+count,6); for(let i=0;i<k;i++) setTimeout(()=>rocket(i===1?u.name:null),i*320); }
   else if(ef==='paket'){ for(let i=0;i<Math.min(count,3);i++) setTimeout(()=>present(u),i*260); }
-  else pop(u,u.name,u.col,manual||LIVE);
+  else { pop(u,u.name,u.col,manual||LIVE); const o=ornPos(u,tree()); burstAt(o.x,o.y,Math.min(14+count*4,40),u.col); }
 }
 /* TikTok tarzı hediye bandı */
 const feeds=[];
-function feed(u,ef,count,name){
+function feed(u,ef,count,name,coins,img){
   const ex=feeds.find(f=>f.u===u&&f.ef===ef&&clock-f.t<3);
   if(ex){ex.n+=count;ex.t=clock;const x=ex.el.querySelector('.fx');x.textContent='×'+ex.n;x.classList.remove('bump');void x.offsetWidth;x.classList.add('bump');clearTimeout(ex.to);ex.to=setTimeout(()=>dropFeed(ex),3600);return;}
   const d=document.createElement('div'); d.className='fi'; d.style.setProperty('--fc',EF[ef].col);
-  d.innerHTML=`<span class="av" style="--ac:${u.col}">${esc([...u.name][0]||'?')}</span><span class="ft"><b>${esc(u.name)}</b><small>${esc(name||EF[ef].ad)} gönderdi</small></span><span class="fic">${ICON[ef]}</span><span class="fx">×${count}</span>`;
+  const pic=img&&/^https:\/\//.test(img)?`<img src="${esc(img)}" alt="" referrerpolicy="no-referrer">`:ICON[ef];
+  d.innerHTML=`<span class="av" style="--ac:${u.col}">${esc([...u.name][0]||'?')}</span><span class="ft"><b>${esc(u.name)}</b><small>${esc(name||EF[ef].ad)} · <span class="coin">${COIN}${fmt(coins||0)}</span></small></span><span class="fic">${pic}</span><span class="fx">×${count}</span>`;
+  const im=d.querySelector('.fic img'); if(im) im.onerror=()=>{im.parentNode.innerHTML=ICON[ef];};
   $('feed').prepend(d);
   const f={u,ef,n:count,t:clock,el:d}; feeds.push(f); f.to=setTimeout(()=>dropFeed(f),3600);
   while(feeds.length>3) dropFeed(feeds[0],true);
@@ -624,7 +634,7 @@ function drawPresent(p){
   if(p.t<3){ctx.globalAlpha=Math.min(1,3-p.t);pill(p.x,p.y-h-16*SC,p.name,p.col,10);ctx.globalAlpha=1;}
 }
 function drawSleigh(s){
-  const x=-60*SC+s.t/6*(W+140*SC), y=H*.2+Math.sin(s.t*2)*8*SC;
+  const x=-60*SC+s.t/6*(W+140*SC), y=H*.4+Math.sin(s.t*2)*8*SC;
   ctx.globalCompositeOperation='lighter';
   for(let i=0;i<14;i++){ctx.fillStyle=`rgba(255,215,110,${.55-i*.04})`;disc(ctx,x-24*SC-i*7*SC,y+6*SC+Math.sin(s.t*8+i)*2*SC,(2.2-i*.13)*SC);}
   ctx.globalCompositeOperation='source-over';
@@ -868,7 +878,7 @@ function onLive(m){
   const nm=String((m.user&&(m.user.name||m.user.id))||'izleyici').slice(0,20), u=user(nm);
   if(m.t==='comment') comment(u,m.text||'',false);
   else if(m.t==='like') likes(u,Math.max(1,Math.min(500,+m.n||1)),false);
-  else if(m.t==='gift') gift(u,Math.max(0,+m.coins||0),false,m.gift,+m.count||1);
+  else if(m.t==='gift') gift(u,Math.max(0,+m.coins||0),false,m.gift,+m.count||1,m.img);
   else if(m.t==='share') share(u,false);
   else if(m.t==='follow') follow(u,false);
 }

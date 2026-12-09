@@ -46,7 +46,8 @@ function baglan(kanal, oda) {
   try { oda.baglanti && oda.baglanti.disconnect(); } catch {}
   // TikTok, sunucu şirketlerinden gelen "yayın açık mı" sorgusuna bazen yanlışlıkla "kapalı" diyor.
   // Bu yüzden ön kontrolü atlayıp doğrudan yayın odasına bağlanıyoruz.
-  const secenek = { fetchRoomInfoOnConnect: false, enableExtendedGiftInfo: false };
+  // Hediye listesini (resim ve jeton değeri) de çekmeyi dene; bu yüzden bağlanamazsa bir sonraki denemede kapat.
+  const secenek = { fetchRoomInfoOnConnect: false, enableExtendedGiftInfo: oda.ekHediye !== false };
   if (API_KEY) secenek.signApiKey = API_KEY;
   let b;
   try { b = new TikTokLiveConnection(kanal, secenek); }
@@ -67,8 +68,11 @@ function baglan(kanal, oda) {
     // Seri (kombo) hediyelerde seri bitene kadar bekle, sonra toplam adetle tek olay gönder.
     if (g.giftType === 1 && !d.repeatEnd) return;
     const ext = d.extendedGiftInfo || {};
-    const jeton = Number(g.diamondCount ?? d.diamondCount ?? ext.diamond_count ?? ext.diamondCount ?? 0) || 0;
-    gonder(oda, { t: 'gift', user: kisi(d), gift: g.giftName || ext.name || 'Hediye', coins: jeton, count: Number(d.repeatCount) || 1 });
+    const jeton = Number(g.diamondCount ?? g.diamond_count ?? d.diamondCount ?? ext.diamond_count ?? ext.diamondCount ?? 0) || 0;
+    const ilkUrl = o => o && (o.giftPictureUrl || (o.urlList && o.urlList[0]) || (o.url_list && o.url_list[0]) || (o.url && o.url[0]) || null);
+    const resim = ilkUrl(g.giftImage) || ilkUrl(g.image) || ilkUrl(g.icon) || ilkUrl(ext.image) || ilkUrl(ext.icon) || d.giftPictureUrl || null;
+    if (!oda.hediyeKaydi) { oda.hediyeKaydi = true; console.log(`[${kanal}] ilk hediye: ${g.giftName || ext.name} · jeton ${jeton} · resim ${resim ? 'var' : 'yok'} · alanlar: ${Object.keys(g).join(',')}`); }
+    gonder(oda, { t: 'gift', user: kisi(d), gift: g.giftName || ext.name || 'Hediye', coins: jeton, count: Number(d.repeatCount) || 1, img: typeof resim === 'string' && /^https:\/\//.test(resim) ? resim : null });
   });
   b.on(WebcastEvent.FOLLOW, d => gonder(oda, { t: 'follow', user: kisi(d) }));
   b.on(WebcastEvent.SHARE, d => gonder(oda, { t: 'share', user: kisi(d) }));
@@ -83,6 +87,7 @@ function baglan(kanal, oda) {
     .then(st => { if (oda.baglanti === b) durum(oda, true, 'Yayına bağlandı'); console.log(`[${kanal}] bağlandı, oda ${st && st.roomId}`); })
     .catch(err => {
       if (oda.baglanti !== b) return;
+      if (oda.ekHediye !== false) { oda.ekHediye = false; console.log(`[${kanal}] hediye listesi alınamadı, onsuz tekrar deneniyor`); }
       const metin = String((err && (err.name + ' ' + err.message)) || err);
       const kapali = /offline|UserOffline|not.*live/i.test(metin);
       durum(oda, false, kapali ? 'Yayın kapalı. TikTok\'ta yayını açınca otomatik bağlanacak.' : 'Bağlanamadı: ' + metin.slice(0, 90));
