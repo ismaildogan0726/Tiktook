@@ -1,0 +1,9 @@
+{
+  "name": "Yılbaşı Geri Sayımı",
+  "short_name": "Geri Sayım",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#070d1c",
+  "theme_color": "#070d1c"
+}

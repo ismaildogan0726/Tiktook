@@ -1,0 +1,14 @@
+{
+  "name": "yilbasi-geri-sayimi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TikTok canlı yayını için Yılbaşı Geri Sayımı oyunu ve bağlantı sunucusu",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "express": "4.21.2",
+    "tiktok-live-connector": "2.4.4",
+    "ws": "8.18.0"
+  }
+}
